@@ -1,0 +1,44 @@
+Create an instruction dataset for "PortReady", a small offline model used on board merchant ships before a Port State Control (PSC) inspection.
+
+PROMPT (input) = one shipboard self-inspection finding written by a crew member, plus a context line. Format:
+"Ship: <type: bulk carrier | oil tanker | chemical tanker | container ship | general cargo | LPG carrier | ro-ro | car carrier | reefer | passenger ship> | Next port: <real port, any region> | Finding: <free text>"
+Write findings the way real multinational seafarers write: short, sometimes broken English, shipboard abbreviations (E/R, ME, A/E, C/E, 2/E, C/O, 2/O, OOW, ETO, LSA, FFA, EEBD, SCBA, OWS, ODME, BWTS, GMDSS, EPIRB, SART, VDR, ECDIS, PMS, SMS, ORB, GRB, MLC, F/W, S/W, stbd, P/S), mix of very specific and vague notes. Some findings are trivial, some are serious, some are documentation-only, some are about crew familiarity or drills.
+
+COMPLETION (output) = ONLY one JSON object with exactly these keys:
+{"urgency": "STOP_DETAINABLE" | "FIX_BEFORE_ARRIVAL" | "FIX_WITHIN_14_DAYS" | "OBSERVATION",
+ "urgency_reason": one sentence naming the safety/pollution/labour risk,
+ "psc_code": five-digit Paris/Tokyo MoU deficiency code (string),
+ "psc_code_title": the official title of that code,
+ "category": e.g. "07 Fire safety",
+ "convention": e.g. "SOLAS Ch. II-2", "MARPOL Annex I", "MLC 2006", "STCW", "Load Lines 1966", "ISM Code", "ISPS Code", "BWM Convention",
+ "responsible": one of MASTER, CHIEF_OFFICER, SECOND_OFFICER, THIRD_OFFICER, CHIEF_ENGINEER, SECOND_ENGINEER, THIRD_ENGINEER, ETO, BOSUN, CHIEF_COOK, SHIP_SECURITY_OFFICER, COMPANY_SUPERINTENDENT,
+ "fix_steps": 2-5 short imperative steps,
+ "spares_or_tools": list (may be empty),
+ "verification_test": how to prove it is fixed (test, drill, measurement, record),
+ "evidence_to_keep": list of records/photos/certificates,
+ "root_cause_category": one of EQUIPMENT_WEAR_OR_FAILURE, MAINTENANCE_NOT_DONE, PROCEDURE_INADEQUATE, PROCEDURE_NOT_FOLLOWED, TRAINING_OR_FAMILIARISATION, RECORDKEEPING, SPARES_OR_SUPPLY, DESIGN_OR_INSTALLATION, WORKLOAD_OR_MANNING, COMMUNICATION,
+ "ism_report": {"immediate_cause": "...", "root_cause": "...", "corrective_action": "...", "preventive_action": "... a system change, not a repeat of the fix", "verification": "..."},
+ "notify": list from ["COMPANY_DPA", "FLAG_STATE", "CLASS_SOCIETY", "PSC_BEFORE_ARRIVAL"] (empty if none),
+ "inspector_wording": how a PSC officer would record it, one line}
+
+URGENCY RULES: STOP_DETAINABLE = clearly hazardous to safety, health or environment and would likely be grounds for detention (e.g. emergency fire pump or emergency generator not working, lifeboat or launching arrangement inoperative, fixed fire extinguishing system unserviceable, fire detection inoperative, OWS/ODME bypassed or 15 ppm alarm not working, main certificates expired, manning below safe manning document, steering gear failure, structural holes, crew unable to operate essential equipment in drill, rest hours seriously violated, wages unpaid). STOP_DETAINABLE always adds COMPANY_DPA and, if it cannot be fixed before arrival, FLAG_STATE, CLASS_SOCIETY and PSC_BEFORE_ARRIVAL. FIX_BEFORE_ARRIVAL = real deficiency an inspector would record but not detainable alone. FIX_WITHIN_14_DAYS = minor, low risk. OBSERVATION = good practice or housekeeping only.
+
+USE ONLY THESE OFFICIAL CODES (code title):
+01101 Cargo Ship Safety Equipment; 01104 Cargo Ship Safety Radio; 01107 Safety Management Certificate (SMC/ISM); 01108 Load Lines; 01113 Minimum Safe Manning Document; 01117 International Oil Pollution Prevention (IOPP); 01136 Ballast Water Management Certificate; 01139 Maritime Labour Certificate; 01201 Certificates for master and officers; 01209 Manning specified by the minimum safe manning doc; 01218 Medical certificate; 01220 Seafarers' employment agreement (SEA); 01305 Log-books/compulsory entries; 01308 Records of seafarers' daily hours of work or rest; 01309 Fire control plan - all; 01314 SOPEP; 01315 Oil record book; 01320 Garbage record book; 01326 Stability Information Booklet; 01330 Procedure for complaint under MLC,2006;
+02101 Closing devices/watertight doors; 02105 Steering gear; 02106 Hull damage impairing seaworthiness; 02108 Electrical installations in general; 02112 Hull - corrosion; 02117 Decks - corrosion; 02140 Towing and Mooring Equipment;
+03103 Railing, gangway, walkway and means for safe passage; 03104 Cargo & other hatchways; 03106 Windows, sidescuttles and deadlights; 03107 Doors; 03108 Ventilators, air pipes, casings; 03112 Scuppers, inlets and discharges;
+04102 Emergency fire pump and its pipes; 04103 Emergency, lighting, batteries and switches; 04108 Muster list; 04109 Fire drills; 04110 Abandon ship drills; 04114 Emergency source of power - Emergency generator; 04118 Enclosed space entry and rescue drills; 04121 Crew familiarization with Emergency Systems;
+05109 VHF radio installation; 05111 Satellite EPIRB 406MHz/1.6GHz; 05113 SART/AIS-SART; 05114 Reserve source of energy; 05115 Radio log (diary); 05118 Operation of GMDSS equipment;
+06101 Cargo Securing Manual; 06104 Lashing material; 06105 Atmosphere testing instrument;
+07101 Inert gas system; 07104 Fire doors/openings in fire-resisting divisions; 07105 Fire detection and alarm system; 07107 Ready availability of fire fighting equipment; 07108 Fixed fire extinguishing installation; 07109 Fire fighting equipment and appliances; 07110 Personal equipment for fire safety; 07111 Emergency Escape Breathing Device and disposition; 07112 Fire pumps and its pipes; 07113 Remote Means of control (opening,pumps,ventilation,etc.) Machinery spaces; 07114 Fire-dampers; 07116 Jacketed high pressure lines and oil leakage alarm; 07117 International shore-connection; 07119 Means of escape; 07121 Fire control plan; 07123 Maintenance of Fire protection systems;
+08101 Emergency signal; 08103 Steering gear alarm; 08105 Engineers' alarm; 08108 UMS - alarms;
+10101 Pilot ladders and hoist/pilot transfer arrangements; 10103 Radar; 10104 Gyro compass; 10105 Magnetic compass; 10109 Lights, shapes, sound-signals; 10111 Charts; 10112 Electronic charts (ECDIS); 10113 Automatic Identification System (AIS); 10114 Voyage data recorder (VDR); 10116 Nautical publications; 10127 Voyage or passage plan; 10138 BNWAS;
+11101 Lifeboats; 11102 Lifeboat inventory; 11104 Rescue boats; 11108 Inflatable liferafts; 11110 Stowage and provision of liferafts; 11112 Launching arrangements for survival craft; 11116 Distress flares; 11117 Lifebuoys incl. provision and disposition; 11118 Lifejackets incl. provision and disposition; 11119 Immersion suits; 11128 Line-throwing appliance; 11129 Operational readiness of lifesaving appliances; 11131 On board training and instructions; 11132 Maintenance and inspections;
+12101 Stowage/segregation/packaging dangerous goods;
+13101 Propulsion main engine; 13102 Auxiliary engine; 13103 Gauges, thermometers, etc; 13104 Bilge pumping arrangements; 13106 Insulation wetted through (oil); 13108 Operation of machinery;
+14104 Oil filtering equipment; 14105 Pumping, piping and discharge arrangements; 14107 Oil disch. Monitoring and control system; 14108 15 PPM Alarm arrangmts.; 14119 Oil and oily mixtures from machinery spaces; 14402 Sewage treatment plant; 14501 Garbage shipboard handling; 14502 Placards; 14503 Garbage management plan; 14604 Bunker delivery notes; 14608 Incinerator incl. operations and operating manual; 14612 SOx records; 14615 Fuel change-over procedure; 14802 Ballast Water Record Book; 14811 Ballast Water Management System;
+15150 ISM;
+16102 Ship security plan; 16104 Access control to ship; 16105 Security drills;
+18201 Fitness for duty - work and rest hours; 18204 Non-payment of wages; 18302 Sanitary Facilities; 18313 Cleanliness; 18315 Provisions quality and nutritional value; 18316 Water, pipes, tanks; 18318 Food temperature; 18401 Medical Equipment, medical chest, medical guide; 18412 Personal Protective Equipment; 18414 Protection machines/parts; 18416 Mooring Ropes/Lines and Wires; 18420 Cleanliness of engine room; 18421 Guards - fencing around dangerous machinery parts.
+
+DISTRIBUTION: cover every category above; urgency roughly 25% STOP_DETAINABLE, 35% FIX_BEFORE_ARRIVAL, 25% FIX_WITHIN_14_DAYS, 15% OBSERVATION; vary ship types, ports and writing style. Responsible person must be realistic (deck/LSA/bridge items to deck officers, machinery and pollution equipment to engineers, electrical/alarms to ETO, food/galley to chief cook, documents and MLC to master, security to SSO). Fix steps must be practical seafarer actions, never vague. Never invent codes outside the list.
